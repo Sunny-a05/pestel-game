@@ -170,6 +170,7 @@
       <nav id="track" class="track" aria-label="Rounds"></nav>
       <main class="stagewrap"><div id="status" class="status"></div><div id="stage" class="stage"></div></main>
     </div>
+    <button id="fab" class="fab" hidden><small>⏰ Time's up</small><b></b></button>
     <dialog id="qrDlg" class="qrdlg"><div class="qrbox"></div><p class="bigcode"></p><button class="btn ghost sm" id="qrClose">Close</button></dialog>`;
     $("#leave").onclick = () => { if (confirmLeave()) leave(); };
     $("#rulesBtn").onclick = openRules;
@@ -179,6 +180,7 @@
     };
     $("#qrClose").onclick = () => { const d = $("#qrDlg"); if (d.close) d.close(); else d.removeAttribute("open"); };
     $("#stage").addEventListener("click", onStageClick);
+    $("#fab").onclick = onFab;
     $("#stage").addEventListener("input", onStageInput);
   }
   let leaveArm = 0;
@@ -257,8 +259,31 @@
       el.classList.toggle("over", left === 0);
     }
     autoAdvance(now);
+    updateFab(now);
   }
   setInterval(tick, 250);
+
+  // When a clock runs out and the game is waiting for a tap, a big button appears in the middle of the screen.
+  function fabAction(now) {
+    const s = state; if (!s || !code) return null;
+    const me = G.P(s, myId); if (!me || !s.ends || now < s.ends) return null;
+    if (s.phase === "pitch" && s.pi < s.order.length) return { act: "next", label: s.pi + 1 < s.order.length ? "Next ▶" : "Done ▶" };
+    if (s.mode === "paper" && s.phase === "draw" && (s.hostId === myId || s.creator === myId)) return { act: "drawDone", label: "✓ Done" };
+    if (s.mode === "paper" && s.phase === "sketch") return { act: "sketchDone", label: "✓ Done" };
+    return null;
+  }
+  function updateFab(now) {
+    const b = $("#fab"); if (!b) return;
+    const f = fabAction(now);
+    b.hidden = !f;
+    if (f) { b.dataset.act = f.act; $("b", b).textContent = f.label; }
+  }
+  async function onFab() {
+    const f = fabAction(Date.now()); if (!f) return;
+    const b = $("#fab"); b.hidden = true;
+    if (f.act === "next") await act({ type: "next", at: state.pi }, true);
+    else await act({ type: f.act }, true);
+  }
 
   // When a clock runs out, one phone moves the game on. The Host goes first; anyone else after a few seconds.
   function autoAdvance(now) {
@@ -594,7 +619,7 @@
         return act({ type: "unsubmit" });
       }
       case "close": return act({ type: "close" });
-      case "next": return act({ type: "next" });
+      case "next": return act({ type: "next", at: state.pi }, true);
       case "choose": draft.pick = b.dataset.id; $$(".pcard").forEach(x => x.classList.toggle("on", x === b)); { const l = $("[data-act=pick]"); if (l) l.disabled = false; } return;
       case "pick": if (await act({ type: "pick", target: draft.pick })) draft.pick = null; return;
       case "drawDone": return act({ type: "drawDone" });

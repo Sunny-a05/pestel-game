@@ -80,7 +80,9 @@ try {
   const A = await page("A", 390, 844), B = await page("B", 360, 740);
   await A.go(`${URL0}?p=a`); await A.shot("01-home");
   await A.click("#h-create", 2500);
-  const code = await A.js("document.querySelector('#codeBtn').textContent");
+  let code = null;
+  for (let t = 0; t < 40 && !code; t++) { code = await A.js("(document.querySelector('#codeBtn')||{}).textContent || null"); if (!code) await sleep(250); }
+  if (!code) throw new Error("room did not open");
   console.log("room", code);
   await B.go(`${URL0}?p=b#${code}`); await sleep(1500);
   await bot(code, "bot-c", { type: "join" }); await bot(code, "bot-d", { type: "join" });
@@ -142,6 +144,23 @@ try {
       }
       await sleep(2000);
       if (li === 0) await A.shot(`1${stage === "idea" ? 2 : 7}-pitch-${stage}`);
+      if (li === 0 && stage === "idea") {
+        // let the first pitch clock run out: the big centre button must appear, and tapping it moves on exactly one pitch
+        s = (await get(code)).state;
+        await sleep(Math.max(0, s.ends - Date.now() + 1500));
+        const shown = await B.js("!document.querySelector('#fab').hidden && document.querySelector('#fab').textContent");
+        log("  centre button on B after time-up:", JSON.stringify(shown));
+        if (!shown) throw new Error("centre Next button did not appear");
+        await A.shot("12b-timeup-centre-button");
+        const before = (await get(code)).state.pi;
+        await A.js("document.querySelector('#fab').click(); document.querySelector('#fab') && 1");
+        await B.js("document.querySelector('#fab').click(); 1");
+        await sleep(2500);
+        const after = (await get(code)).state.pi;
+        log("  pi before/after two taps:", before, after);
+        if (after !== before + 1) throw new Error("two taps did not move exactly one pitch");
+        if (!(await A.js("document.querySelector('#fab').hidden"))) throw new Error("centre button stayed after Next");
+      }
       while ((await get(code)).state.pi < s.order.length) await A.click("[data-act=next]", 1300);
       await sleep(1500);
       s = (await get(code)).state;
@@ -176,12 +195,15 @@ try {
       await bot(code, s.drawer, { type: "drawDone", strokes: [{ c: G.LETTERS[li].color, w: 2, p: [100 + li * 120, 800, 200 + li * 120, 900] }] });
       await sleep(2500);
     }
+    if (li === 2) { const ADM = await page("ADM", 1280, 900); await ADM.go(`${URL0.replace("index.html", "admin.html")}#${code}`); await sleep(2500); await ADM.shot("25-admin-midgame"); globalThis.ADM = ADM; }
     console.log(`  ${G.LETTERS[li].k} done: hosts so far`, JSON.stringify((await get(code)).state.players.map(p => p.hosted)));
   }
   await sleep(2500);
   s = (await get(code)).state;
   console.log("final phase:", s.phase, "rounds:", s.rounds.length, "layers:", s.layers.length, "state bytes:", JSON.stringify(s).length);
   await A.shot("30-end-A"); await B.shot("31-end-B");
+  await sleep(3500); await globalThis.ADM.shot("33-admin-end");
+  log("admin rows/cards:", await globalThis.ADM.js("document.querySelectorAll('.rc').length"), "detail rounds:", await globalThis.ADM.js("document.querySelectorAll('.detail tbody tr').length"));
   // seat recovery: a fresh profile opens the room mid-game
   const N = await page("N", 390, 844);
   await N.go(`${URL0}?p=n#${code}`); await sleep(1500); await N.shot("32-seat-chooser");

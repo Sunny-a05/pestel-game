@@ -185,7 +185,7 @@
       case "start": {
         if (s.phase !== "lobby" || !me) fail("Already started.");
         if (active(s).length < 2) fail("You need at least 2 players.");
-        s.phase = "product";
+        s.phase = "product"; s.startAt = now;
         return s;
       }
       case "product": {
@@ -222,7 +222,7 @@
       }
       case "driverGo": {
         if (s.phase !== "driver" || !me) fail("Not now.");
-        s.li = 0; s.rounds = []; startLetter(s);
+        s.li = 0; s.rounds = []; s.t0 = now; startLetter(s);
         return s;
       }
       case "rehost": {
@@ -264,6 +264,8 @@
       case "next": {
         if (s.phase !== "pitch" || !me) fail("Not now.");
         if (s.pi >= s.order.length) return s;
+        // two people tapping Next at once must not skip a pitch
+        if (a.at != null && +a.at !== s.pi) fail("Already moved on.");
         s.pi += 1;
         s.ends = s.pi < s.order.length ? now + cfg.PITCH_SECONDS * 1000 : 0;
         return s;
@@ -273,11 +275,11 @@
         const sub = s.subs[a.target]; if (!sub) fail("That one is gone.");
         const all = s.order.filter(id => s.subs[id]).map(id => ({ who: id, e: s.subs[id].e }));
         if (s.stage === "idea") {
-          s.rounds[s.li] = { li: s.li, ideaHost: s.hostId, idea: { who: a.target, e: sub.e[0] }, ideas: all };
+          s.rounds[s.li] = { li: s.li, ideaHost: s.hostId, idea: { who: a.target, e: sub.e[0] }, ideas: all, ideaAt: now };
           s.stage = "sol"; newHost(s);
         } else {
           const r = s.rounds[s.li];
-          r.solHost = s.hostId; r.feature = { who: a.target, e: sub.e }; r.feats = all;
+          r.solHost = s.hostId; r.feature = { who: a.target, e: sub.e }; r.feats = all; r.solAt = now;
           s.phase = "draw"; s.drawer = s.hostId; s.ends = now + cfg.DRAW_SECONDS * 1000;
           s.subs = {}; s.order = []; s.pi = 0;
         }
@@ -291,7 +293,8 @@
           if (strokes.length) s.layers.push({ by: a.by, li: s.li, strokes });
         }
         s.drawer = null; s.ends = 0;
-        if (s.li >= LETTERS.length - 1) { s.phase = "end"; s.hostId = null; return s; }
+        if (s.rounds[s.li]) s.rounds[s.li].doneAt = now;
+        if (s.li >= LETTERS.length - 1) { s.phase = "end"; s.hostId = null; s.endAt = now; return s; }
         s.li += 1; startLetter(s);
         return s;
       }

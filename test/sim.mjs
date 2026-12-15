@@ -70,7 +70,8 @@ function play(n, mode) {
       }
       ok(s.phase === "pitch" && s.order.length === (n > 3 ? others.length - 1 : others.length), "pitch order has everyone who answered");
       ok(s.subs[others[1] || others[0]].e[0] === (others[1] ? "👨‍👩‍👧" : s.subs[others[0]].e[0]), "family emoji kept whole");
-      for (let i = 0; i < s.order.length; i++) A(ids[0], { type: "next" });
+      throws(() => A(ids[0], { type: "next", at: s.pi + 1 }), "stale Next is refused");
+      for (let i = 0; i < s.order.length; i++) A(ids[0], { type: "next", at: s.pi });
       ok(s.ends === 0, "pitches done");
       throws(() => A(others[0], { type: "pick", target: others[0] }), "only host picks");
       A(s.hostId, { type: "pick", target: s.order[0] });
@@ -82,6 +83,7 @@ function play(n, mode) {
   }
   ok(s.phase === "end", "game ends after L");
   ok(s.rounds.length === 6, "six rounds");
+  ok(s.t0 && s.endAt && s.rounds.every(r => r.ideaAt && r.solAt && r.doneAt), "timestamps recorded");
   if (mode === "app") ok(s.layers.length === 7, "product + 6 feature drawings");
   const counts = ids.map(id => hosts.filter(h => h === id).length);
   const size = JSON.stringify(s).length;
