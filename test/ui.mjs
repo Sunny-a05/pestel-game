@@ -87,6 +87,12 @@ try {
   for (let t = 0; t < 40 && !code; t++) { code = await T.js("location.hash.slice(1) || null"); if (!code) await sleep(250); }
   if (!code) throw new Error("room did not open");
   log("room", code);
+  // Same browser, new tab, types the code: must become a player, not a second Table screen.
+  { const T2 = await page("T2", 390, 844); await T2.go(`${URL0}?p=t`); await T2.js(`document.querySelector('#h-code').value='${code}'`); await T2.click("#h-join", 2500);
+    const v = await T2.js("document.querySelector('.table') ? 'TABLE' : document.querySelector('.join') ? 'JOIN' : 'OTHER'");
+    log("same-browser second tab shows:", v); if (v !== "JOIN") throw new Error("second tab became " + v);
+    await T.js("location.reload()"); await sleep(3000);
+    if (!(await T.has(".table"))) throw new Error("Table tab lost its role after refresh"); log("table tab keeps its role after refresh"); }
   await A.go(`${URL0}?p=a#${code}`); await A.shot("01-join-A");
   await A.type("#p-name", "Mai"); await A.click("[data-ui=join]", 1500);
   await B.go(`${URL0}?p=b#${code}`);

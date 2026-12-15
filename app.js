@@ -13,7 +13,16 @@
   const slot = (new URLSearchParams(location.search).get("p") || "").replace(/[^\w-]/g, "").slice(0, 12);
   const K = k => "pestel." + k + (slot ? "." + slot : "");
   let myId = store.get(K("id"));
-  if (!myId) { myId = (crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2)); store.set(K("id"), myId); }
+  const uid = () => crypto.randomUUID ? crypto.randomUUID() : Date.now() + "-" + Math.random().toString(36).slice(2);
+  if (!myId) { myId = uid(); store.set(K("id"), myId); }
+  // Being the Table screen belongs to one browser tab, not the whole browser: another tab (or the same
+  // phone later) that types the code becomes a player. It survives a refresh of that tab.
+  const tabStore = {
+    get: k => { try { return sessionStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { } }
+  };
+  let tableId = tabStore.get(K("table"));
+  const newTableId = () => { tableId = "table-" + uid(); tabStore.set(K("table"), tableId); return tableId; };
   let code = null, state = null, version = 0, busy = false, pollT = null;
   const app = $("#app");
 
@@ -46,7 +55,7 @@
   async function run(a, quiet) {
     if (!state) return false;
     busy = true; document.body.classList.add("busy");
-    a.by = myId; a.now = Date.now();
+    a.by = a.type === "table" ? (tableId || newTableId()) : (isTable() ? tableId : myId); a.now = Date.now();
     try {
       for (let i = 0; i < 8; i++) {
         let next;
@@ -103,7 +112,7 @@
     try {
       for (let i = 0; i < 6; i++) {
         const c = newCode();
-        if (await createRoom(c, G.newRoom(myId, Date.now()))) { await enter(c); return; }
+        if (await createRoom(c, G.newRoom(newTableId(), Date.now()))) { await enter(c); return; }
       }
       toast("Couldn't make a room. Try again.");
     } catch { toast("Connection problem. Check your internet."); }
@@ -131,7 +140,7 @@
 
   // ---------------------------------------------------------------- pieces
   const me = () => state && G.P(state, myId);
-  const isTable = () => state && state.table === myId;
+  const isTable = () => !!(state && tableId && state.table === tableId);
   const avE = p => p ? G.av(p)[0] : "🙂";
   const nm = p => esc(G.label(p));
   const byId = id => G.P(state, id);
@@ -481,7 +490,7 @@
       <div class="avgrid">${G.AVATARS.map((a, i) => `<button class="av ${i === joinAv ? "sel" : ""}" data-ui="av" data-i="${i}" ${taken.has(i) ? "disabled" : ""} aria-label="${esc(a[1])}">${a[0]}</button>`).join("")}</div>
       <input id="p-name" maxlength="16" placeholder="Your name (optional)" autocomplete="off">
       <button class="btn big" data-ui="join">I'm ${G.AVATARS[joinAv] ? G.AVATARS[joinAv][0] : ""} — join</button>
-      <button class="link tiny" data-a="table">This device is the Table screen</button></section>`;
+      <button class="link tiny" data-a="table">Table screen closed? Make this device the Table screen</button></section>`;
   }
 
   function pLobby() {
@@ -640,6 +649,7 @@
       if (d.target) a.target = d.target;
       if (d.at != null) a.at = +d.at;
       if (d.a === "remove" && !confirm2(b)) return;
+      if (d.a === "table" && !confirm2(b, "Tap again: this device becomes the Table screen (not a player)")) return;
       if (d.a === "finish" && !confirm2(b, "Tap again to finish")) return;
       if (d.a === "again" && !confirm2(b, "Tap again to restart")) return;
       await act(a, d.a === "next");

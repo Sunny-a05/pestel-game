@@ -57,7 +57,7 @@ let scriptId = null;
 for (const [phase, st] of Object.entries(snaps)) {
   if (only && !only.includes(phase)) continue;
   if (scriptId) await send("Page.removeScriptToEvaluateOnNewDocument", { identifier: scriptId }, sessionId);
-  const stub = `localStorage.setItem('pestel.id','TBL'); localStorage.setItem('pestel.alert.ROOM', String(Date.now()+9e9));
+  const stub = `localStorage.setItem('pestel.id','PLAYERX'); sessionStorage.setItem('pestel.table','TBL'); localStorage.setItem('pestel.alert.ROOM', String(Date.now()+9e9));
     const __st=${JSON.stringify(st)};
     window.fetch=async(u,o)=>{ const body= String(u).includes('select=version')&&!String(u).includes('state')?[{version:5}]:[{state:__st,version:5}]; return {ok:true,status:200,json:async()=>body}; };`;
   scriptId = (await send("Page.addScriptToEvaluateOnNewDocument", { source: stub }, sessionId)).result.identifier;
