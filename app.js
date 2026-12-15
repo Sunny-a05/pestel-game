@@ -176,11 +176,15 @@
       <text x="${X(k + 1)}" y="${Hh - pad + 22}" text-anchor="middle" class="cx">${n}</text>`).join("");
     const pots = G.POTENTIAL.map((n, k) => `<text x="${pl - 8}" y="${Y(k + 1) + 5}" text-anchor="end" class="cx">${n}</text>`).join("");
     const cone = `<path d="M${X(0.5)},${Y(2.5)} L${X(4.5)},${Y(4.45)} L${X(4.5)},${Y(0.55)} Z" fill="none" stroke="#1C0A0C" stroke-width="2" stroke-dasharray="6 6" opacity=".35"/>`;
-    const pts = [];
+    const pts = [], placed = [];
     for (const li of state.played) {
       const r = state.rounds[li];
       if (!r || !r.idea || !r.x || (opts.only != null && opts.only !== li)) continue;
-      pts.push(`<g class="pt" transform="translate(${X(r.x)},${Y(r.y)})"><circle r="27" fill="${L[li].color}" stroke="#1C0A0C" stroke-width="3"/><circle r="19" fill="#fff"/><text y="8" text-anchor="middle" class="pe">${esc(r.idea.e)}</text><text x="20" y="-18" class="pl">${L[li].k}</text></g>`);
+      // ideas with the same score sit side by side instead of on top of each other
+      let px = X(r.x), py = Y(r.y), k = 0;
+      while (placed.some(q => Math.hypot(q[0] - px, q[1] - py) < 50) && k < 12) { k++; px = X(r.x) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 54; }
+      placed.push([px, py]);
+      pts.push(`<g class="pt" transform="translate(${px},${py})"><circle r="27" fill="${L[li].color}" stroke="#1C0A0C" stroke-width="3"/><circle r="19" fill="#fff"/><text y="8" text-anchor="middle" class="pe">${esc(r.idea.e)}</text><text x="20" y="-18" class="pl">${L[li].k}</text></g>`);
     }
     return `<svg class="cone" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Possibility and potential chart">
       ${bands}${cone}${pots}
