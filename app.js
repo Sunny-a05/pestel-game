@@ -545,12 +545,11 @@
     const s = state, F = L[s.li], r = cur();
     if (s.hostId === myId) {
       const waiting = G.pitchers(s).filter(p => !(s.subs[p.id] && s.subs[p.id].done));
-      const anyPicked = G.pitchers(s).some(p => s.subs[p.id] && s.subs[p.id].e && s.subs[p.id].e.length);
       return `<section class="pc"><p class="kicker">👑 You're the Host</p><h1 class="disp sm">${s.stage === "idea" ? "Others pick an idea" : "Others design a feature"}</h1>
         ${s.stage === "sol" ? because(r) : frameCard(s.li, "small")}
         <p class="sub">Listen to the pitches, then you choose. You don't pick an emoji this half.</p>
         ${people(statusMark)}
-        ${waiting.length && anyPicked ? `<button class="btn ghost" data-a="force">Continue without ${waiting.map(avE).join(" ")}</button>` : ""}</section>`;
+        ${waiting.length ? `<p class="hint">Waiting for ${waiting.map(avE).join(" ")}</p>` : ""}</section>`;
     }
     const sub = s.subs[myId], d = getDraft();
     const max = s.stage === "idea" ? 1 : C.MAX_FEATURE_EMOJIS;
@@ -602,7 +601,7 @@
       const left = s.players.filter(p => !(s.votes[p.id] && s.votes[p.id].done));
       return `<section class="pc"><div class="chosenbig">${plate(r.idea.e, "lg")}</div><h1 class="disp sm">Voted ✓</h1><p class="sub">${coneName(v.x)} · ${potName(v.y)} potential</p>
         <p class="hint">${left.length ? `Waiting for ${left.map(avE).join(" ")}` : "Everyone voted!"}</p>
-        ${s.hostId === myId && left.length ? `<button class="btn ghost" data-a="voteClose">Continue without ${left.map(avE).join(" ")}</button>` : ""}</section>`;
+</section>`;
     }
     const row = (axis, names, val) => `<div class="vrow">${names.map((n, i) => `<button class="vb ${val === i + 1 ? "sel" : ""}" data-ui="vote" data-axis="${axis}" data-v="${i + 1}">${esc(n)}</button>`).join("")}</div>`;
     return `<section class="pc vote">

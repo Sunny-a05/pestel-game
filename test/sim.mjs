@@ -144,7 +144,7 @@ function randomGame(g) {
           if (k === 1) A(id, { type: "vote", x: 1 + int(4) });
           if (k === 2) { const x = 1 + int(4), y = 1 + int(4); A(id, { type: "vote", x, y }); exp[id] = { x, y }; }
         }
-        A(chance(.5) ? T : s.hostId, { type: "voteClose" });
+        if (chance(.3)) refuse(s.hostId, { type: "voteClose" }, "host voteClose from phone"); A(T, { type: "voteClose" });
       }
       const ev = Object.values(exp);
       if (s.rounds[li].voters !== (ev.length || undefined)) bad(`voters ${s.rounds[li].voters} != ${ev.length}`);
@@ -192,7 +192,7 @@ function randomGame(g) {
           if (c.k === 2) { A(c.id, { type: "done" }); if (chance(.3)) A(c.id, { type: "undone" }); }
         }
         if (s.phase !== "write") bad("advanced to pitch though someone was unfinished");
-        A(chance(.5) ? T : H, { type: "force" });
+        if (chance(.3)) refuse(H, { type: "force" }, "host force from phone"); A(T, { type: "force" });
         if (s.phase !== "pitch") bad("force did not advance");
         if (!sameSet(s.order, exp)) bad(`force order ${s.order} != selected ${exp}`);
       }
@@ -200,15 +200,16 @@ function randomGame(g) {
       let guard = 0;
       while (s.phase === "pitch") {
         if (guard++ > 60) { bad("pitch loop"); break; }
-        if (s.pi > 0 && chance(.1)) { A(chance(.5) ? T : s.hostId, { type: "back" }); continue; }
-        const bystanders = ids.filter(id => id !== s.hostId && id !== s.order[s.pi]);
+        if (s.pi > 0 && chance(.1)) { if (chance(.3)) refuse(s.hostId, { type: "back" }, "host back from phone"); A(T, { type: "back" }); continue; }
+        const bystanders = ids.filter(id => id !== s.order[s.pi]);
         if (bystanders.length && chance(.2)) refuse(pickOne(bystanders), { type: "next", at: s.pi }, "bystander next");
-        const by = pickOne([T, s.hostId, s.order[s.pi]]), at = s.pi;
+        if (s.hostId !== s.order[s.pi] && chance(.2)) refuse(s.hostId, { type: "next", at: s.pi }, "host next from phone");
+        const by = pickOne([T, s.order[s.pi]]), at = s.pi;
         A(by, { type: "next", at });
         if (chance(.2)) refuse(by, { type: "next", at }, "stale next");
       }
       if (s.phase !== "choose") bad("pitch did not end in choose");
-      if (chance(.15)) { A(T, { type: "back" }); if (s.phase !== "pitch" || s.pi !== s.order.length - 1) bad("back from choose"); A(pickOne([T, s.hostId, s.order[s.pi]]), { type: "next", at: s.pi }); }
+      if (chance(.15)) { A(T, { type: "back" }); if (s.phase !== "pitch" || s.pi !== s.order.length - 1) bad("back from choose"); A(pickOne([T, s.order[s.pi]]), { type: "next", at: s.pi }); }
       refuse(pickOne(ids.filter(id => id !== s.hostId)), { type: "pick", target: s.order[0] }, "non-host pick");
       refuse(T, { type: "pick", target: s.order[0] }, "table pick");
       // pick
@@ -331,8 +332,9 @@ test("force with nobody selected throws; with one unfinished selection sends it"
   eq(R.msg("T", { type: "force" }), "Nobody has picked anything yet.", "invalid-only selection");
   const who = pit(R)[0];
   R.A(who, { type: "sel", e: ["🌊"] });
-  assert(/Table screen or the Host/.test(R.msg(who, { type: "force" })), "player cannot force");
-  R.A(R.s.hostId, { type: "force" });
+  assert(/Table screen/.test(R.msg(who, { type: "force" })), "player cannot force");
+  assert(/Table screen/.test(R.msg(R.s.hostId, { type: "force" })), "host phone cannot force");
+  R.T({ type: "force" });
   eq(R.s.phase, "pitch"); eq(R.s.order, [who]); eq(R.s.subs[who].e, ["🌊"]); eq(R.s.subs[who].done, true);
 });
 test("sel after done refused; undone then sel works", () => {
@@ -430,6 +432,7 @@ test("coneAfter idea: vote after the idea pick, none after drawDone", () => {
 test("voteClose with nobody voting moves on without a score", () => {
   const R = room(4, "idea"); toWrite(R); halfDone(R);
   assert(R.msg(R.ids.find(i => i !== R.s.hostId), { type: "voteClose" }), "player cannot voteClose");
+  assert(R.msg(R.s.hostId, { type: "voteClose" }), "host phone cannot voteClose");
   R.T({ type: "voteClose" }); eq(R.s.phase, "write"); eq(R.s.rounds[0].voters, undefined); eq(R.s.rounds[0].x, undefined);
 });
 test("again resets to lobby keeping players and table", () => {

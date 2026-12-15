@@ -344,7 +344,7 @@
       }
       case "force": {
         // Continue without the slow ones: whatever they selected is sent, empty answers are skipped.
-        needTableOrHost();
+        needTable();
         if (s.phase !== "write") fail("Not now.");
         for (const p of pitchers(s)) { const x = s.subs[p.id]; if (x && x.e && x.e.length) x.done = true; }
         if (!doneIds(s).length) fail("Nobody has picked anything yet.");
@@ -356,7 +356,7 @@
       case "next": {
         if (s.phase !== "pitch") fail("Not now.");
         // the person pitching says when they're done; the Table screen or the Host can also move on
-        if (!isTable && !isHost && a.by !== s.order[s.pi]) fail("Only the person pitching, the Host or the Table screen can move on.");
+        if (!isTable && a.by !== s.order[s.pi]) fail("Only the person pitching or the Table screen can move on.");
         // two taps at once must not skip a pitch
         if (a.at != null && +a.at !== s.pi) fail("Already moved on.");
         s.pi += 1;
@@ -364,7 +364,7 @@
         return s;
       }
       case "back": {
-        if (!isTable && !isHost) fail("Only the Table screen or the Host can go back.");
+        if (!isTable) fail("Only the Table screen can go back.");
         if (s.phase === "choose") { s.phase = "pitch"; s.pi = Math.max(0, s.order.length - 1); return s; }
         if (s.phase !== "pitch" || s.pi === 0) fail("Not now.");
         s.pi -= 1;
@@ -411,7 +411,7 @@
         return s;
       }
       case "voteClose": {
-        needTableOrHost();
+        needTable();
         if (s.phase !== "vote") fail("Not now.");
         for (const v of Object.values(s.votes)) if (v.x && v.y) v.done = true;
         closeVote(s, now);

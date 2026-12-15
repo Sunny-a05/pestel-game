@@ -11,7 +11,7 @@ Live: https://sunny-a05.github.io/pestel-game/ · Admin: https://sunny-a05.githu
 4. **Future driver**: picked per room in the admin page; if none is picked, one of the 10 is drawn at random.
 5. **Frames**: P E S T E L in any order, picked on the Table screen or by the Host's phone. After 3 a nudge suggests wrapping up; *We're done* is allowed after 1.
 6. Each frame:
-   - **Idea half**: random balanced Host. The Table screen deals a Noun + Impact card and shows all that frame's words. Everyone else picks 1 emoji and taps DONE (picks are saved live, so *Continue without* sends unfinished picks). 📵 Phones down while each player pitches; the Table screen spotlights them (Next on the Table, or the Host's phone). The Host picks.
+   - **Idea half**: random balanced Host. The Table screen deals a Noun + Impact card and shows all that frame's words. Everyone else picks 1 emoji and taps DONE (picks are saved live, so the Table screen's *Continue without* sends unfinished picks). 📵 Phones down while each player pitches; the Table screen spotlights them; the pitcher taps I'm done (or Next on the Table screen). The Host picks.
    - **Cone vote**: everyone rates the idea: how possible (Probable · Plausible · Possible · Preposterous) and how much potential for the product. The average lands on the X/Y chart. (Admin can switch a room to vote after the feature instead.)
    - **Feature half**: new Host. "Because of [idea]…, [product]…" with 1–3 emojis, pitch, the Host picks and draws it on the paper product.
 7. **End** on the Table screen: every frame's idea → feature, notes, the possibility × potential chart, and one talk-it-over question.
