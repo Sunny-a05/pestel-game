@@ -201,12 +201,14 @@ function randomGame(g) {
       while (s.phase === "pitch") {
         if (guard++ > 60) { bad("pitch loop"); break; }
         if (s.pi > 0 && chance(.1)) { A(chance(.5) ? T : s.hostId, { type: "back" }); continue; }
-        const by = chance(.5) ? T : pickOne(ids), at = s.pi;
+        const bystanders = ids.filter(id => id !== s.hostId && id !== s.order[s.pi]);
+        if (bystanders.length && chance(.2)) refuse(pickOne(bystanders), { type: "next", at: s.pi }, "bystander next");
+        const by = pickOne([T, s.hostId, s.order[s.pi]]), at = s.pi;
         A(by, { type: "next", at });
         if (chance(.2)) refuse(by, { type: "next", at }, "stale next");
       }
       if (s.phase !== "choose") bad("pitch did not end in choose");
-      if (chance(.15)) { A(T, { type: "back" }); if (s.phase !== "pitch" || s.pi !== s.order.length - 1) bad("back from choose"); A(pickOne(ids), { type: "next", at: s.pi }); }
+      if (chance(.15)) { A(T, { type: "back" }); if (s.phase !== "pitch" || s.pi !== s.order.length - 1) bad("back from choose"); A(pickOne([T, s.hostId, s.order[s.pi]]), { type: "next", at: s.pi }); }
       refuse(pickOne(ids.filter(id => id !== s.hostId)), { type: "pick", target: s.order[0] }, "non-host pick");
       refuse(T, { type: "pick", target: s.order[0] }, "table pick");
       // pick
@@ -317,7 +319,9 @@ test("stale next (same `at` twice) advances only once", () => {
   const R = toWrite(room(4)); writeAll(R); eq(R.s.phase, "pitch");
   R.T({ type: "next", at: 0 }); eq(R.s.pi, 1);
   assert(/Already moved on/.test(R.msg("T", { type: "next", at: 0 })), "stale next");
-  assert(/Already moved on/.test(R.msg("p0", { type: "next", at: 0 })), "stale next by player");
+  assert(/Already moved on/.test(R.msg(R.s.order[1], { type: "next", at: 0 })), "stale next by the pitcher");
+  const by = R.ids.find(i => i !== R.s.hostId && i !== R.s.order[R.s.pi]);
+  assert(/Only the person pitching/.test(R.msg(by, { type: "next", at: R.s.pi })), "bystander can't skip a pitch");
   eq(R.s.pi, 1);
 });
 test("force with nobody selected throws; with one unfinished selection sends it", () => {

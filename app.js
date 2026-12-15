@@ -387,7 +387,8 @@
       <h1 class="disp">${p ? `${avE(p)} ${nm(p)}` : ""}, sell it!</h1>
       <div class="queue">${s.order.map((x, k) => `<span class="${k === s.pi ? "on" : k < s.pi ? "past" : ""}">${avE(byId(x))}</span>`).join("")}</div>
       <div class="row"><button class="btn ghost" data-a="back" ${s.pi === 0 ? "disabled" : ""}>◀</button>
-        <button class="btn big" data-a="next" data-at="${s.pi}">${s.pi + 1 >= s.order.length ? "Done pitching ▶" : "Next ▶"}</button></div>
+        <button class="btn big" data-a="next" data-at="${s.pi}">${s.pi + 1 >= s.order.length ? "Done pitching ▶" : `Next: ${avE(byId(s.order[s.pi + 1]))} ▶`}</button></div>
+      <p class="hint">(the person pitching can also tap Done on their phone)</p>
     </section>`;
   }
 
@@ -412,7 +413,7 @@
         <h2 class="disp">Where is this future?</h2>
         <p class="sub">Everyone votes on their phone: how possible, and how much potential for <b>${productName()}</b>.</p>
         ${people(mark)}<p class="hint">${voted} of ${s.players.length} voted</p>
-        <button class="btn ghost" data-a="voteClose">Close the vote ▶</button></div>
+        <button class="btn ghost" data-a="voteClose">${voted ? `Continue without ${s.players.filter(p => !(s.votes[p.id] && s.votes[p.id].done)).map(avE).join(" ")} ▶` : "Skip the vote ▶"}</button></div>
       <div class="vright">${coneChart()}</div></section>`;
   }
 
@@ -579,7 +580,7 @@
       <div class="bigav">${mine ? "🎤" : "📵"}</div>
       <h1 class="disp">${mine ? "Your stage!" : "Put your phone down"}</h1>
       <p class="sub">${mine ? `Pitch your ${(s.subs[myId] || { e: [] }).e.join("")} to the group.` : `${p ? `${avE(p)} ${nm(p)}` : "Someone"} is pitching. Look up and listen.`}</p>
-      ${host ? `<div class="remote"><p class="hint">(Host remote, if the Table screen is far)</p><button class="btn ghost sm" data-a="back" ${s.pi === 0 ? "disabled" : ""}>◀</button><button class="btn sm" data-a="next" data-at="${s.pi}">Next ▶</button></div>` : ""}
+      ${mine ? `<button class="btn big" data-a="next" data-at="${s.pi}">I'm done ▶</button>` : host ? `<p class="hint">(👑 You choose after the pitches)</p>` : ""}
     </section>`;
   }
 
@@ -597,7 +598,12 @@
     const s = state, r = cur(), v = s.votes[myId];
     const k = `${s.li}.${r.ideaAt}`;
     if (!vdraft || vdraft.key !== k) vdraft = { key: k, x: v && v.x || 0, y: v && v.y || 0 };
-    if (v && v.done) return `<section class="pc"><div class="chosenbig">${plate(r.idea.e, "lg")}</div><h1 class="disp sm">Voted ✓</h1><p class="sub">${coneName(v.x)} · ${potName(v.y)} potential</p><p class="hint">Look at the cone on the Table screen.</p></section>`;
+    if (v && v.done) {
+      const left = s.players.filter(p => !(s.votes[p.id] && s.votes[p.id].done));
+      return `<section class="pc"><div class="chosenbig">${plate(r.idea.e, "lg")}</div><h1 class="disp sm">Voted ✓</h1><p class="sub">${coneName(v.x)} · ${potName(v.y)} potential</p>
+        <p class="hint">${left.length ? `Waiting for ${left.map(avE).join(" ")}` : "Everyone voted!"}</p>
+        ${s.hostId === myId && left.length ? `<button class="btn ghost" data-a="voteClose">Continue without ${left.map(avE).join(" ")}</button>` : ""}</section>`;
+    }
     const row = (axis, names, val) => `<div class="vrow">${names.map((n, i) => `<button class="vb ${val === i + 1 ? "sel" : ""}" data-ui="vote" data-axis="${axis}" data-v="${i + 1}">${esc(n)}</button>`).join("")}</div>`;
     return `<section class="pc vote">
       <div class="chosenbig">${plate(r.idea.e, "lg")}<small>${tile(s.li, "sm")} ${esc(L[s.li].name)}</small></div>
@@ -652,7 +658,7 @@
       if (d.a === "table" && !confirm2(b, "Tap again: this device becomes the Table screen (not a player)")) return;
       if (d.a === "finish" && !confirm2(b, "Tap again to finish")) return;
       if (d.a === "again" && !confirm2(b, "Tap again to restart")) return;
-      await act(a, d.a === "next");
+      await act(a, d.a === "next" && isTable());
       return;
     }
     switch (d.ui) {

@@ -143,7 +143,12 @@ try {
       s = await until(code, x => x.phase === "pitch");
       if (s.subs[idB] && !s.order.includes(idB) && s.hostId !== idB) throw new Error("unfinished pick not sent");
       if (n === 0) { await sleep(1500); await noAlert(T); await T.shot(`1${stage === "idea" ? 1 : 6}-pitch-T`); const o = pages[s.order[0]] || A; await o.shot(`1${stage === "idea" ? 1 : 6}-pitch-${o.name}`); }
-      while ((await st(code)).phase === "pitch") { const x = await st(code); await T.js(`(()=>{const b=document.querySelector('[data-a=next]'); b&&b.click()})()`); await sleep(900); await T.js(`(()=>{const b=document.querySelector('[data-a=next]'); b&&b.click()})()`); await sleep(1200); const y = await st(code); if (y.phase === "pitch" && y.pi > x.pi + 1) throw new Error("double tap skipped a pitch"); }
+      let byPhone = 0;
+      while ((await st(code)).phase === "pitch") {
+        const x = await st(code), pp = pages[x.order[x.pi]];
+        if (pp) { await pp.click("[data-a=next]", 1800); const y = await st(code); if (y.phase === "pitch" && y.pi !== x.pi + 1) throw new Error("pitcher's I'm done did not move on"); byPhone++; continue; }
+        await T.js(`(()=>{const b=document.querySelector('[data-a=next]'); b&&b.click()})()`); await sleep(900); await T.js(`(()=>{const b=document.querySelector('[data-a=next]'); b&&b.click()})()`); await sleep(1200); const y = await st(code); if (y.phase === "pitch" && y.pi > x.pi + 1) throw new Error("double tap skipped a pitch"); }
+      log("  pitches ended by the pitcher's own phone:", byPhone);
       s = await until(code, x => x.phase === "choose");
       if (n === 0) { await sleep(1200); await noAlert(T); await T.shot(`1${stage === "idea" ? 2 : 7}-choose-T`); }
       const host = pages[s.hostId];

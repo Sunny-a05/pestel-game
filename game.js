@@ -354,8 +354,9 @@
 
       // ---------- pitching and choosing
       case "next": {
-        if (!isTable && !me) fail("Join the room first.");
         if (s.phase !== "pitch") fail("Not now.");
+        // the person pitching says when they're done; the Table screen or the Host can also move on
+        if (!isTable && !isHost && a.by !== s.order[s.pi]) fail("Only the person pitching, the Host or the Table screen can move on.");
         // two taps at once must not skip a pitch
         if (a.at != null && +a.at !== s.pi) fail("Already moved on.");
         s.pi += 1;
