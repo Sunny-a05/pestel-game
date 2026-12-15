@@ -1,7 +1,7 @@
-// Real-click UI test over the Chrome DevTools Protocol: two phone pages play by tapping, two bots fill the other seats.
-// Usage: node test/ui.mjs <output folder> [paper|app]
+// Real-click UI test over the Chrome DevTools Protocol: a Table screen + two phones play by tapping, one bot fills a seat.
+// Usage: node test/ui.mjs <output folder> [letters, e.g. 203]
 import { spawn } from "node:child_process"; import fs from "node:fs"; import vm from "node:vm"; import path from "node:path"; import { fileURLToPath } from "node:url";
-const out = process.argv[2], MODE = process.argv[3] || "app";
+const out = process.argv[2], LET = (process.argv[3] || "203").split("").map(Number);
 const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..").replace(/\\/g, "/");
 const URL0 = `file:///${dir.replace(/ /g, "%20")}/index.html`;
 fs.mkdirSync(out, { recursive: true });
@@ -29,11 +29,11 @@ let id = 0; const pend = new Map(), errors = [];
 ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } if (m.method === "Runtime.exceptionThrown") errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") errors.push(m.params.args.map(a => a.value || a.description).join(" ")); };
 const send = (method, params = {}, sessionId) => Promise.race([new Promise(r => { const i = ++id; pend.set(i, r); ws.send(JSON.stringify({ id: i, method, params, sessionId })); }), sleep(20000).then(() => { throw new Error("CDP timeout: " + method + " " + JSON.stringify(params).slice(0, 120)); })]);
 const overflows = [];
-async function page(name, w, h) {
+async function page(name, w, h, mobile = true) {
   const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank" });
   const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
   await send("Runtime.enable", {}, sessionId); await send("Page.enable", {}, sessionId);
-  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true }, sessionId);
+  await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }, sessionId);
   await send("Emulation.setTouchEmulationEnabled", { enabled: false }, sessionId);
   await send("Emulation.setFocusEmulationEnabled", { enabled: true }, sessionId);
   const P = {
@@ -63,152 +63,111 @@ async function page(name, w, h) {
     },
     shot: async file => {
       await send("Page.bringToFront", {}, sessionId); await sleep(300);
+      if (!/^0[0-5]/.test(file)) await P.js("(()=>{const a=document.getElementById('alert'); if(a) a.hidden=true; return 1})()");
       const hgt = await P.js("document.documentElement.scrollHeight");
-      await send("Emulation.setDeviceMetricsOverride", { width: w, height: Math.min(hgt, 3000), deviceScaleFactor: 2, mobile: true }, sessionId); await sleep(400);
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: Math.min(hgt, 3000), deviceScaleFactor: mobile ? 2 : 1, mobile }, sessionId); await sleep(400);
       const r = await send("Page.captureScreenshot", { format: "png" }, sessionId);
       fs.writeFileSync(`${out}/${file}.png`, Buffer.from(r.result.data, "base64"));
-      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: 2, mobile: true }, sessionId);
+      await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: mobile ? 2 : 1, mobile }, sessionId);
       if (await P.js("document.documentElement.scrollWidth > window.innerWidth + 1")) overflows.push(`${name}:${file}`);
     }
   };
   return P;
 }
-const circle = (cx, cy, rad, n = 24) => [Array.from({ length: n + 1 }, (_, i) => [cx + rad * Math.cos(i / n * 2 * Math.PI), cy + rad * 0.9 * Math.sin(i / n * 2 * Math.PI)])];
-const box = [[[0.3, 0.3], [0.7, 0.3], [0.7, 0.7], [0.3, 0.7], [0.3, 0.3]], [[0.3, 0.3], [0.5, 0.15], [0.7, 0.3]]];
+
+const st = async c => (await get(c)).state;
+async function until(c, pred, ms = 15000) { const t = Date.now(); let s; while (Date.now() - t < ms) { s = await st(c); if (pred(s)) return s; await sleep(400); } throw new Error("timeout waiting; phase " + (s && s.phase)); }
+const noAlert = P => P.js("(()=>{const a=document.getElementById('alert'); a.hidden=true; return 1})()");
 
 try {
-  const A = await page("A", 390, 844), B = await page("B", 360, 740);
-  await A.go(`${URL0}?p=a`); await A.shot("01-home");
-  await A.click("#h-create", 2500);
+  const T = await page("T", 1280, 800, false), A = await page("A", 390, 844), B = await page("B", 360, 740);
+  await T.go(`${URL0}?p=t`); await T.shot("00-home");
+  await T.click("#h-create", 2500);
   let code = null;
-  for (let t = 0; t < 40 && !code; t++) { code = await A.js("(document.querySelector('#codeBtn')||{}).textContent || null"); if (!code) await sleep(250); }
+  for (let t = 0; t < 40 && !code; t++) { code = await T.js("location.hash.slice(1) || null"); if (!code) await sleep(250); }
   if (!code) throw new Error("room did not open");
-  console.log("room", code);
-  await B.go(`${URL0}?p=b#${code}`); await sleep(1500);
-  await bot(code, "bot-c", { type: "join" }); await bot(code, "bot-d", { type: "join" });
+  log("room", code);
+  await A.go(`${URL0}?p=a#${code}`); await A.shot("01-join-A");
+  await A.type("#p-name", "Mai"); await A.click("[data-ui=join]", 1500);
+  await B.go(`${URL0}?p=b#${code}`);
+  await B.click("[data-ui=av][data-i='5']", 400); await B.click("[data-ui=join]", 1500);
+  await bot(code, "bot-c", { type: "join", av: 9, name: "Bot" });
   const idA = await A.js("localStorage.getItem('pestel.id.a')"), idB = await B.js("localStorage.getItem('pestel.id.b')");
   const pages = { [idA]: A, [idB]: B };
   await sleep(2500);
-  await B.click("[data-act=avatar]");
-  if (MODE === "app") await A.click("[data-act=mode][data-m=app]");
-  await sleep(1500);
-  await A.shot("02-lobby");
-  log("lobby done"); await A.click("[data-act=start]", 2500); log("started");
-  await A.click("[data-act=deal]", 2000); await A.shot("03-product-dealt");
-  await B.click("[data-act=own]"); await B.type("#o-e", "🤖"); await B.type("#o-n", "Harbour.Space study buddy bot"); await B.shot("04-product-own-form");
-  await B.click("[data-act=ownSave]", 2000);
-  await A.click("[data-act=sketch]", 2500);
-  let s = (await get(code)).state;
-  const sketcher = pages[s.drawer];
-  if (sketcher) {
-    await sleep(1500);
-    if (MODE === "app") { await sketcher.draw(box); await sketcher.shot("05-sketch-drawer"); await sketcher.click("[data-act=finish]", 2500); }
-    else { await sketcher.shot("05-sketch-paper"); await sketcher.click("[data-act=sketchDone]", 2500); }
-  } else {
-    await A.shot("05-sketch-watch");
-    await bot(code, s.drawer, { type: "sketchDone", strokes: [{ c: "#111111", w: 2, p: [300, 300, 700, 300, 700, 700, 300, 700, 300, 300] }] });
-  }
-  await sleep(2500);
-  await A.shot("06-driver");
-  await A.click("[data-act=driverGo]", 2500);
+  await T.shot("02-lobby-T"); await A.shot("02-lobby-A");
+  await T.click("[data-a=start]", 2500); log("started");
+  await noAlert(T);
+  await T.js(`(()=>{const e=document.querySelector('#t-prod'); e.value='Bike-sharing app'})()`); await T.click("[data-ui=setProduct]", 2000);
+  await T.shot("03-product-T");
+  await T.click("[data-a=sketch]", 2000);
+  let s = await st(code); await T.shot("04-sketch-T");
+  if (pages[s.drawer]) { await pages[s.drawer].shot("04-sketch-drawer"); await pages[s.drawer].click("[data-a=sketchDone]", 2500); }
+  else await T.click("[data-a=sketchDone]", 2500);
+  await sleep(3200); await T.shot("05-driver-T"); await A.shot("05-driver-A");
+  await T.click("[data-a=driverGo]", 2500);
 
-  for (let li = 0; li < 6; li++) {
+  for (const [n, li] of LET.entries()) {
+    s = await until(code, x => x.phase === "pick");
+    if (n === 0) { await noAlert(T); await T.shot("06-pick-T"); }
+    const hp = pages[s.hostId];
+    if (n % 2 === 1 && hp) await hp.click(`[data-a=pickLetter][data-li='${li}']`, 2000);
+    else await T.click(`[data-a=pickLetter][data-li='${li}']`, 2000);
     for (const stage of ["idea", "sol"]) {
-      s = (await get(code)).state;
-      log(G.LETTERS[li].k, stage, "phase", s.phase, "host", s.hostId.slice(0, 6));
-      if (s.phase !== "host") throw new Error(`expected host phase, got ${s.phase} at ${li} ${stage}`);
-      if (li === 0) { await A.shot(`1${stage === "idea" ? 0 : 5}-host-${stage}`); }
-      await A.click("[data-act=go]", 2500);
-      s = (await get(code)).state;
+      s = await until(code, x => x.phase === "write" && x.stage === stage);
+      log(G.LETTERS[li].k, stage, "host", s.hostId.slice(0, 6));
       for (const pid of s.players.map(p => p.id).filter(x => x !== s.hostId)) {
         const pg = pages[pid];
         if (pg) {
-          if (stage === "idea") await pg.click(".grid .em:nth-child(" + (3 + li) + ")", 600);
-          else { await pg.click("[data-act=tab][data-t=F]", 600); await pg.click(".grid .em:nth-child(2)", 500); await pg.click(".grid .em:nth-child(9)", 500); }
-          if (li === 0) await pg.shot(`1${stage === "idea" ? 1 : 6}-write-${stage}-${pg.name}`);
-          await pg.click("[data-act=send]", 1500);
-        } else if (pid === "bot-c" || li !== 1) {
-          await bot(code, pid, { type: "submit", e: stage === "idea" ? [G.LETTERS[li].set[li + 1]] : ["🔋", "♻️"] });
-        }
+          await pg.click(".grid .ge:nth-child(" + (2 + n) + ")", 500);
+          if (stage === "sol") { await pg.click(".grid .ge:nth-child(9)", 500); await pg.click(".grid .ge:nth-child(14)", 500); }
+          await sleep(800);
+          if (n === 0) await pg.shot(`1${stage === "idea" ? 0 : 5}-write-${stage}-${pg.name}`);
+          // B leaves letter 2's idea unfinished: the Table screen continues without them
+          if (!(pg === B && n === 1 && stage === "idea")) await pg.click("[data-ui=done]", 1500);
+        } else await bot(code, pid, { type: "done", e: stage === "idea" ? [G.LETTERS[li].set[n]] : ["🔋", "♻️"] });
       }
       await sleep(2000);
-      s = (await get(code)).state;
+      s = await st(code);
       if (s.phase === "write") {
-        // one bot sat out: wait for the clock, the Host's phone (or anyone's) should close it
-        const wait = s.ends - Date.now() + 6000;
-        console.log(`  waiting ${Math.round(wait / 1000)}s for auto-close at ${G.LETTERS[li].k} ${stage}`);
-        if (li === 1 && stage === "idea") { await sleep(Math.max(0, s.ends - Date.now() - 3000)); await A.shot("12-write-clock-low"); }
-        await sleep(Math.max(0, s.ends - Date.now() + 6000));
-        s = (await get(code)).state;
-        if (s.phase !== "pitch") throw new Error("auto-close did not happen: " + s.phase);
+        await noAlert(T); await T.shot(`2${n}-stuck-${stage}-T`);
+        log("  forcing; B selected:", JSON.stringify(s.subs[idB]));
+        await T.click("[data-a=force]", 2000);
       }
-      await sleep(2000);
-      if (li === 0) await A.shot(`1${stage === "idea" ? 2 : 7}-pitch-${stage}`);
-      if (li === 0 && stage === "idea") {
-        // let the first pitch clock run out: the big centre button must appear, and tapping it moves on exactly one pitch
-        s = (await get(code)).state;
-        await sleep(Math.max(0, s.ends - Date.now() + 1500));
-        const shown = await B.js("!document.querySelector('#fab').hidden && document.querySelector('#fab').textContent");
-        log("  centre button on B after time-up:", JSON.stringify(shown));
-        if (!shown) throw new Error("centre Next button did not appear");
-        await A.shot("12b-timeup-centre-button");
-        const before = (await get(code)).state.pi;
-        await A.js("document.querySelector('#fab').click(); document.querySelector('#fab') && 1");
-        await B.js("document.querySelector('#fab').click(); 1");
-        await sleep(2500);
-        const after = (await get(code)).state.pi;
-        log("  pi before/after two taps:", before, after);
-        if (after !== before + 1) throw new Error("two taps did not move exactly one pitch");
-        if (!(await A.js("document.querySelector('#fab').hidden"))) throw new Error("centre button stayed after Next");
-      }
-      while ((await get(code)).state.pi < s.order.length) await A.click("[data-act=next]", 1300);
-      await sleep(1500);
-      s = (await get(code)).state;
-      const hostPage = pages[s.hostId];
-      log("  choosing; host is", hostPage ? hostPage.name : "bot");
-      if (hostPage) {
-        await hostPage.click(".pcard", 400);
-        if (li === 0 || !hostPage.shotPick) { await hostPage.shot(`1${stage === "idea" ? 3 : 8}-choose-${stage}-host`); hostPage.shotPick = 1; }
-        await hostPage.click("[data-act=pick]", 2500);
+      s = await until(code, x => x.phase === "pitch");
+      if (s.subs[idB] && !s.order.includes(idB) && s.hostId !== idB) throw new Error("unfinished pick not sent");
+      if (n === 0) { await sleep(1500); await noAlert(T); await T.shot(`1${stage === "idea" ? 1 : 6}-pitch-T`); const o = pages[s.order[0]] || A; await o.shot(`1${stage === "idea" ? 1 : 6}-pitch-${o.name}`); }
+      while ((await st(code)).phase === "pitch") { const x = await st(code); await T.js(`(()=>{const b=document.querySelector('[data-a=next]'); b&&b.click()})()`); await sleep(900); await T.js(`(()=>{const b=document.querySelector('[data-a=next]'); b&&b.click()})()`); await sleep(1200); const y = await st(code); if (y.phase === "pitch" && y.pi > x.pi + 1) throw new Error("double tap skipped a pitch"); }
+      s = await until(code, x => x.phase === "choose");
+      if (n === 0) { await sleep(1200); await noAlert(T); await T.shot(`1${stage === "idea" ? 2 : 7}-choose-T`); }
+      const host = pages[s.hostId];
+      if (host) { await host.click(".pickcard", 600); if (n === 0) { await noAlert(host); await host.shot(`1${stage === "idea" ? 2 : 7}-choose-host-${host.name}`); } await host.click("[data-ui=lock]", 2000); }
+      else await bot(code, s.hostId, { type: "pick", target: s.order[0] });
+      if (stage === "idea") {
+        s = await until(code, x => x.phase === "vote");
+        for (const pg of [A, B]) { await pg.click("[data-ui=vote][data-axis=x][data-v='" + (1 + n) + "']", 500); await pg.click("[data-ui=vote][data-axis=y][data-v='" + (4 - n) + "']", 500); if (n === 0 && pg === A) { await noAlert(A); await A.shot("13-vote-A"); } await pg.click("[data-ui=voteDone]", 1200); }
+        await sleep(1500); if (n === 0) { await noAlert(T); await T.shot("14-vote-T"); }
+        await bot(code, "bot-c", { type: "vote", x: 2, y: 3, done: true });
       } else {
-        if (li === 0) await A.shot(`1${stage === "idea" ? 3 : 8}-choose-${stage}-watch`);
-        await bot(code, s.hostId, { type: "pick", target: s.order[0] });
-        await sleep(2500);
+        s = await until(code, x => x.phase === "draw");
+        if (n === 0) { await sleep(1000); await noAlert(T); await T.shot("18-draw-T"); }
+        await T.click("[data-a=drawDone]", 2000);
       }
     }
-    s = (await get(code)).state;
-    if (s.phase !== "draw") throw new Error("expected draw, got " + s.phase);
-    const dp = pages[s.drawer];
-    if (dp && MODE === "app") {
-      await sleep(800);
-      await dp.draw(circle(0.2 + li * 0.12, 0.2 + (li % 3) * 0.25, 0.06));
-      if (!dp.shotDraw) { await dp.shot(`19-draw-${dp.name}`); dp.shotDraw = 1; }
-      await dp.click("[data-act=finish]", 2500);
-    } else if (dp) {
-      if (!dp.shotDraw) { await dp.shot(`19-draw-paper-${dp.name}`); dp.shotDraw = 1; }
-      await dp.click("[data-act=drawDone]", 2500);
-    } else {
-      if (li === 2) {
-        // let this bot's clock run out: nothing should break while others wait
-        await A.shot("20-draw-watch");
-      }
-      await bot(code, s.drawer, { type: "drawDone", strokes: [{ c: G.LETTERS[li].color, w: 2, p: [100 + li * 120, 800, 200 + li * 120, 900] }] });
-      await sleep(2500);
-    }
-    if (li === 2) { const ADM = await page("ADM", 1280, 900); await ADM.go(`${URL0.replace("index.html", "admin.html")}#${code}`); await sleep(2500); await ADM.shot("25-admin-midgame"); globalThis.ADM = ADM; }
-    console.log(`  ${G.LETTERS[li].k} done: hosts so far`, JSON.stringify((await get(code)).state.players.map(p => p.hosted)));
   }
-  await sleep(2500);
-  s = (await get(code)).state;
-  console.log("final phase:", s.phase, "rounds:", s.rounds.length, "layers:", s.layers.length, "state bytes:", JSON.stringify(s).length);
-  await A.shot("30-end-A"); await B.shot("31-end-B");
-  await sleep(3500); await globalThis.ADM.shot("33-admin-end");
-  log("admin rows/cards:", await globalThis.ADM.js("document.querySelectorAll('.rc').length"), "detail rounds:", await globalThis.ADM.js("document.querySelectorAll('.detail tbody tr').length"));
-  // seat recovery: a fresh profile opens the room mid-game
-  const N = await page("N", 390, 844);
-  await N.go(`${URL0}?p=n#${code}`); await sleep(1500); await N.shot("32-seat-chooser");
-  console.log("overflow:", overflows.length ? overflows : "none");
+  s = await until(code, x => x.phase === "pick");
+  await sleep(1500); await noAlert(T); await T.shot("30-pick-after3-T");
+  await T.js(`const nn=document.querySelector('.note[data-note="${LET[0]}"]'); nn.value='government hides in bunkers'; nn.dispatchEvent(new Event('change',{bubbles:true}))`); await sleep(1500);
+  await T.click("[data-a=finish]", 300); await T.click("[data-a=finish]", 3000);
+  await sleep(2600); await T.shot("40-end-T"); await A.shot("40-end-A");
+  s = await st(code);
+  const hosts = s.players.map(p => p.hosted);
+  log("final", s.phase, "played", s.played, "hosts", hosts, "note", JSON.stringify(s.rounds[LET[0]].note), "cone", LET.map(i => [s.rounds[i].x, s.rounds[i].y]));
+  if (s.phase !== "end") throw new Error("did not end");
+  console.log("ROOM", code);
+} catch (e) { console.error("FAIL", e.message); process.exitCode = 1; }
+finally {
   console.log("page errors:", errors.length ? errors : "none");
-  await fetch(`${base}?code=eq.${code}`, { method: "DELETE", headers: H });
-} catch (e) { console.log("TEST FAILED:", e.message); console.log("page errors:", errors); }
-ws.close(); chrome.kill();
+  console.log("overflow:", overflows.length ? overflows : "none");
+  ws.close(); chrome.kill();
+}

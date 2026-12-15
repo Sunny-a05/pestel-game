@@ -3,47 +3,52 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PESTEL</title>
-<meta name="description" content="A future-product party game for phones and paper. Draw a product, then reshape it through Political, Economic, Social, Technological, Environmental and Legal futures, one emoji at a time.">
-<meta name="theme-color" content="#f3ede2">
+<title>FUTURE FRAMES</title>
+<meta name="description" content="A PESTEL speculative design game for a Table screen, phones and paper. Put your product into possible futures, one emoji at a time.">
+<meta name="theme-color" content="#FFF4E6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;600;700;800&family=Gochi+Hand&family=Noto+Color+Emoji&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div id="app"><p class="loading">Loading…</p></div>
+<div id="alert" class="alert" hidden></div>
 <p id="toast" class="toast" role="status" hidden></p>
+
+<dialog id="qrDlg" class="qrdlg"><div class="qrbox"></div><p class="bigcode"></p><button class="btn ghost sm" id="qrClose">Close</button></dialog>
 
 <dialog id="rules" class="rules" aria-labelledby="rulesTitle">
   <div class="rulesin">
     <button id="rulesX" class="x rulesx" aria-label="Close rules">×</button>
-    <h2 id="rulesTitle">How to play</h2>
-    <p class="soft">3–8 players · phones + paper + pens · about 45 minutes. Nobody wins: you build one product together.</p>
+    <h2 id="rulesTitle" class="disp">How to play</h2>
+    <p class="soft">3–8 players · one Table screen · phones · paper + pens · about 20 minutes for 3 frames. Nobody wins: you build one product's future together.</p>
     <ol class="steps">
-      <li><span class="i">🎨</span><div><b>Product</b>Draw a product you have, or a startup you've worked on. No product? The game deals you one.</div></li>
-      <li><span class="i">🎲</span><div><b>Random Driver</b>Something big happens to the world. Keep it in mind all game.</div></li>
-      <li><span class="i">🔤</span><div><b>Six rounds, P → E → S → T → E → L</b>Each letter has two halves.</div></li>
+      <li><span class="i">📺</span><div><b>Table screen</b>Open the site on a laptop or phone in the middle and tap “Start a Table screen”. Everyone scans its QR and picks an animal.</div></li>
+      <li><span class="i">🎨</span><div><b>Product</b>Type a product you have (or a startup you've worked on), or tap 🎲. One player draws it on the paper.</div></li>
+      <li><span class="i">🌍</span><div><b>Future driver</b>The world changes. Keep it in mind all game.</div></li>
+      <li><span class="i">🔤</span><div><b>Pick frames</b>P · E · S · T · E · L in any order. 3 is a good amount. All 6 is a full scan.</div></li>
     </ol>
     <div class="half">
-      <h3>💡 Idea half</h3>
+      <h3>💡 Idea</h3>
       <ol class="mini">
-        <li>👑 A random Host is chosen.</li>
-        <li>Everyone else picks <b>1 emoji</b> for what could happen (30 s). Turn over a 🃏 Noun and an Impact card if you're stuck.</li>
-        <li>🎤 Each player pitches their emoji (30 s).</li>
-        <li>👑 The Host locks in their favourite.</li>
+        <li>👑 A random Host listens this half.</li>
+        <li>Everyone else picks <b>1 emoji</b> for what could happen, then taps <b>DONE</b>. Stuck? Use the Noun × Impact cards.</li>
+        <li>📵 Phones down. Each player pitches. The Host picks one.</li>
+        <li>🔮 Everyone votes: how possible is it, and how much potential for the product?</li>
       </ol>
     </div>
     <div class="half">
-      <h3>🛠️ Solution half</h3>
+      <h3>🛠️ Feature</h3>
       <ol class="mini">
-        <li>👑 A new random Host.</li>
-        <li>Fill the blank: <b>“Because of 🌡️, our product…”</b> with 1–3 emojis (45 s).</li>
-        <li>🎤 Pitch, then 👑 the Host picks one feature.</li>
-        <li>✏️ The Host draws it onto the product in 30 s.</li>
+        <li>👑 A new Host.</li>
+        <li>Fill the blank: <b>“Because of 🌊…, [your product]…”</b> with 1–3 emojis.</li>
+        <li>📵 Pitch. The Host picks a feature and draws it on the paper product.</li>
       </ol>
     </div>
+    <p>No timers: the game waits until everyone taps DONE. The Table screen can “Continue without” anyone who's stuck.</p>
     <h3>Lost your seat?</h3>
-    <p>Open the same room code on your new phone and tap your animal.</p>
+    <p>Scan the QR again and tap your animal.</p>
     <button id="rulesClose" class="btn">Got it</button>
   </div>
 </dialog>
