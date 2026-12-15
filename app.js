@@ -93,7 +93,11 @@
   // ---------------------------------------------------------------- rooms
   const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const newCode = () => Array.from({ length: 4 }, () => ABC[Math.floor(Math.random() * ABC.length)]).join("");
-  const roomLink = () => location.origin + location.pathname + "#" + code;
+  // Phones must reach the real website, even if this Table screen was opened from a file or localhost.
+  const onWeb = /^https?:$/.test(location.protocol) && !/^(localhost|127\.|192\.168\.|10\.)/.test(location.hostname);
+  const siteUrl = () => onWeb ? location.origin + location.pathname : C.GAME_URL;
+  // The code goes in twice: some QR and chat apps drop the "#…" part of a link.
+  const roomLink = () => siteUrl() + "?r=" + code + "#" + code;
 
   async function create() {
     try {
@@ -121,7 +125,7 @@
 
   function leave() {
     code = null; state = null; clearTimeout(pollT);
-    history.replaceState(null, "", location.pathname + location.search);
+    history.replaceState(null, "", location.pathname + (slot ? "?p=" + slot : ""));
     renderHome();
   }
 
@@ -277,7 +281,7 @@
     const n = state.players.length;
     return `<section class="lobby">
       <div class="joinbox"><div class="qrbig">${qr(roomLink(), 8)}</div>
-        <p class="bigcode">${esc(code)}</p><p class="hint">Scan to join · ${esc(location.host + location.pathname)}</p></div>
+        <p class="bigcode">${esc(code)}</p><p class="hint">Scan to join, or open <b>${esc(siteUrl().replace(/^https?:\/\//, ""))}</b> and type the code</p></div>
       <div class="lobbyright">
         <h1 class="disp">Who's playing?</h1>
         <div class="people big">${state.players.map(p => `<span class="chip pop"><span class="ce">${avE(p)}</span><small>${nm(p)}</small><button class="x" data-a="remove" data-target="${esc(p.id)}" aria-label="Remove">×</button></span>`).join("") || `<p class="hint">(waiting for phones…)</p>`}</div>
@@ -756,6 +760,7 @@
   $("#rulesX").onclick = closeRules; $("#rulesClose").onclick = closeRules;
 
   window.addEventListener("hashchange", () => { const c = location.hash.slice(1).toUpperCase(); if (c && c !== code) enter(c); });
-  const start = location.hash.slice(1);
+  const qp = new URLSearchParams(location.search).get("r");
+  const start = location.hash.slice(1) || qp || "";
   if (start) enter(start); else renderHome();
 })();
